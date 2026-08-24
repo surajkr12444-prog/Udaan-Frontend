@@ -3,7 +3,7 @@ const QUOTES = [
     name: "Rukhsana Begum",
     role: "Tailoring unit owner, Lucknow",
     quote:
-      "I didn't know NMDFC even existed. Udaan.AI matched me in two minutes — I got a ₹4 Lakh loan at 6% within a month.",
+      "I didn't know NMDFC even existed. Udaan matched me in two minutes — I got a ₹4 Lakh loan at 6% within a month.",
   },
   {
     name: "Manjunath K.",

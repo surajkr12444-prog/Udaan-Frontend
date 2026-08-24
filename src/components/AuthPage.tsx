@@ -39,7 +39,7 @@ export default function AuthPage({ initialMode, onBack, onAuthenticated }: Props
     <main className="min-h-screen bg-ink px-5 py-10 text-cream sm:px-8">
       <div className="mx-auto max-w-6xl">
         <button onClick={onBack} className="flex items-center gap-2 text-sm font-semibold text-cream/65 transition hover:text-cream">
-          <ArrowLeft size={17} /> Back to Udaan.AI
+          <ArrowLeft size={17} /> Back to Udaan
         </button>
 
         <div className="mt-8 grid overflow-hidden rounded-[2rem] border border-cream/10 bg-ink-soft shadow-2xl lg:grid-cols-[0.9fr_1.1fr]">
@@ -49,7 +49,7 @@ export default function AuthPage({ initialMode, onBack, onAuthenticated }: Props
             <div className="relative">
               <div className="flex items-center gap-3">
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-teal text-cream"><Compass size={21} /></span>
-                <span className="font-display text-2xl font-semibold">Udaan<span className="text-terracotta">.AI</span></span>
+                <span className="font-display text-2xl font-semibold">Udaan</span>
               </div>
               <h1 className="mt-16 max-w-md font-display text-4xl font-semibold leading-tight">One profile. Better scheme discovery.</h1>
               <p className="mt-5 max-w-md text-sm leading-7 text-cream/65">Create your account, answer the matching questions once, track profile completion, and return anytime to review your best-fit government schemes.</p>
@@ -63,7 +63,7 @@ export default function AuthPage({ initialMode, onBack, onAuthenticated }: Props
 
           <section className="bg-cream p-7 text-ink sm:p-10 lg:p-14">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-terracotta">{mode === "login" ? "Welcome back" : "Create your account"}</p>
-            <h2 className="mt-2 font-display text-3xl font-semibold">{mode === "login" ? "Login to continue" : "Start your Udaan.AI journey"}</h2>
+            <h2 className="mt-2 font-display text-3xl font-semibold">{mode === "login" ? "Login to continue" : "Start your Udaan journey"}</h2>
             <p className="mt-2 text-sm text-ink/55">{mode === "login" ? "Your saved profile and matches are waiting for you." : "It takes less than a minute to create your account."}</p>
 
             <div className="mt-7 flex rounded-full bg-ink/5 p-1">

@@ -100,7 +100,7 @@ function App() {
   };
 
   if (checkingSession) {
-    return <div className="flex min-h-screen items-center justify-center bg-cream font-display text-2xl font-semibold text-ink">Udaan.AI</div>;
+    return <div className="flex min-h-screen items-center justify-center bg-cream font-display text-2xl font-semibold text-ink">Udaan</div>;
   }
 
   if (view === "login" || view === "signup") {

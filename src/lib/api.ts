@@ -1,7 +1,9 @@
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
+const API_URL = (
+  import.meta.env.VITE_API_URL || "https://udaan-backend-ktnk.onrender.com"
+).replace(/\/$/, "");
 
 export type AuthUser = {
-  id: number;
+  id: string;
   name: string;
   email: string;
 };
@@ -29,12 +31,20 @@ function token() {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
   headers.set("Content-Type", "application/json");
+
   const authToken = token();
   if (authToken) headers.set("Authorization", `Bearer ${authToken}`);
 
-  const response = await fetch(`${API_URL}${path}`, { ...options, headers });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, { ...options, headers });
+  } catch {
+    throw new Error("Unable to reach the Udaan server. The free backend may be waking up; please try again in a moment.");
+  }
+
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
+    if (response.status === 401) localStorage.removeItem("udaan_token");
     throw new Error((data as ApiError).detail || "Something went wrong. Please try again.");
   }
   return data as T;
@@ -87,8 +97,7 @@ function normalizeProfile(raw: RawProfile): StoredProfile {
 }
 
 export async function getProfile() {
-  const raw = await request<RawProfile>("/api/profile");
-  return normalizeProfile(raw);
+  return normalizeProfile(await request<RawProfile>("/api/profile"));
 }
 
 export async function saveProfile(profile: ProfileDraft) {

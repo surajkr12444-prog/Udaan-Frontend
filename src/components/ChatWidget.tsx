@@ -10,7 +10,7 @@ interface Msg {
 const INTRO: Msg = {
   role: "bot",
   text:
-    "Hi! I'm the Udaan.AI assistant. Ask me about women's schemes, SC/ST loans, disability finance, collateral-free credit, or how matching works.",
+    "Hi! I'm the Udaan assistant. Ask me about women's schemes, SC/ST loans, disability finance, collateral-free credit, or how matching works.",
 };
 
 function reply(input: string): string {

@@ -33,7 +33,7 @@ export default function Hero({ onStart }: HeroProps) {
           </h1>
 
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-cream/75">
-            Udaan.AI reads your story — your identity, your business, your
+            Udaan reads your story — your identity, your business, your
             stage — and instantly matches you to the government loans and
             schemes built for people like you. No jargon, no dead ends.
           </p>
