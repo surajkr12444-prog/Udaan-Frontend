@@ -1,149 +1,206 @@
-import { useEffect, useState } from "react";
-import Navbar from "./components/Navbar";
-import Hero from "./components/Hero";
-import StatsStrip from "./components/StatsStrip";
-import HowItWorks from "./components/HowItWorks";
-import SchemeShowcase from "./components/SchemeShowcase";
-import Testimonials from "./components/Testimonials";
-import Footer from "./components/Footer";
-import ChatWidget from "./components/ChatWidget";
-import Wizard from "./components/Wizard";
-import Results from "./components/Results";
-import AuthPage from "./components/AuthPage";
-import ProfilePage from "./components/ProfilePage";
-import { UserProfile } from "./lib/matching";
-import { AuthUser, getProfile, logout, me, saveProfile, StoredProfile } from "./lib/api";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowLeft, ArrowRight, Bell, Bookmark, BriefcaseBusiness, Building2, Check, ChevronLeft, ChevronRight,
+  CircleDollarSign, CircleUserRound, Compass, CreditCard, FileCheck2, Filter, HandCoins, Home, IndianRupee,
+  Landmark, LayoutDashboard, Lightbulb, LogIn, LogOut, Mail, MapPin, Menu, Moon, PanelLeftClose, PanelLeftOpen,
+  Phone, Rocket, Search, Settings, ShieldCheck, Sparkles, Sun, Target, TrendingUp, UserRound, WalletCards, X
+} from "lucide-react";
+import {
+  getDashboard, getProfile, getRecommendations, login, logout, me, Profile, saveProfile, sendOtp, signup, SignupPayload, verifyOtp, AuthUser
+} from "./lib/api";
+import { CATEGORY_OPTIONS, FUNDING_OPTIONS, LOCATION_OPTIONS, SCHEMES, SECTOR_OPTIONS, STAGE_OPTIONS, Scheme } from "./data/schemes";
 
-type View = "home" | "login" | "signup" | "wizard" | "results" | "profile";
+type PublicView = "landing" | "login" | "signup";
+type AppView = "dashboard" | "matcher" | "loans" | "schemes" | "profile" | "settings";
+type Theme = "light" | "dark";
 
-const emptyProfile: StoredProfile = { completion: 0 };
+type Toast = { message: string; tone?: "success" | "error" | "info" } | null;
 
-function App() {
-  const [view, setView] = useState<View>("home");
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [storedProfile, setStoredProfile] = useState<StoredProfile>(emptyProfile);
-  const [matchProfile, setMatchProfile] = useState<UserProfile | null>(null);
-  const [checkingSession, setCheckingSession] = useState(true);
+const emptyProfile: Profile = { completion: 0 };
 
-  const loadProfile = async () => {
-    try {
-      const p = await getProfile();
-      setStoredProfile(p);
-      return p;
-    } catch {
-      setStoredProfile(emptyProfile);
-      return emptyProfile;
-    }
-  };
+function profileName(p: Profile, u: AuthUser | null) {
+  const parts = [p.first_name, p.middle_name, p.last_name].filter(Boolean);
+  return parts.join(" ") || u?.username || "Entrepreneur";
+}
 
-  useEffect(() => {
-    const restore = async () => {
-      if (!localStorage.getItem("udaan_token")) {
-        setCheckingSession(false);
-        return;
-      }
-      try {
-        const current = await me();
-        setUser(current);
-        await loadProfile();
-      } catch {
-        logout();
-      } finally {
-        setCheckingSession(false);
-      }
-    };
-    restore();
-  }, []);
+function matchScore(s: Scheme, p: Profile) {
+  let score = 48;
+  if (p.business_sector && s.sectors.includes(p.business_sector)) score += 16;
+  if (p.business_stage && s.stages.includes(p.business_stage)) score += 11;
+  if (p.business_location && s.locations.includes(p.business_location)) score += 9;
+  if (p.category && s.categories.includes(p.category)) score += 8;
+  if (p.funding_min != null && p.funding_max != null && s.loanMax >= p.funding_min && s.loanMin <= p.funding_max) score += 8;
+  return Math.min(score, 98);
+}
 
-  const goHome = () => {
-    setView("home");
-    setMatchProfile(null);
-  };
-
-  const startMatching = () => {
-    if (!user) {
-      setView("login");
-      return;
-    }
-    setView("wizard");
-  };
-
-  const handleAuthenticated = async (authUser: AuthUser) => {
-    setUser(authUser);
-    await loadProfile();
-    setView("home");
-  };
-
-  const handleLogout = () => {
-    logout();
-    setUser(null);
-    setStoredProfile(emptyProfile);
-    setMatchProfile(null);
-    setView("home");
-  };
-
-  const saveDraft = async (draft: Partial<UserProfile>) => {
-    try {
-      const saved = await saveProfile({
-        categories: draft.categories,
-        stage: draft.stage,
-        sector: draft.sector,
-        location: draft.location,
-        fundingMin: draft.fundingMin,
-        fundingMax: draft.fundingMax,
-        businessName: draft.businessName,
-      });
-      setStoredProfile(saved);
-    } catch (error) {
-      console.error("Profile autosave failed", error);
-    }
-  };
-
-  if (checkingSession) {
-    return <div className="flex min-h-screen items-center justify-center bg-cream font-display text-2xl font-semibold text-ink">Udaan</div>;
-  }
-
-  if (view === "login" || view === "signup") {
-    return <AuthPage initialMode={view} onBack={goHome} onAuthenticated={handleAuthenticated} />;
-  }
-
+function Splash({ done }: { done: () => void }) {
+  useEffect(() => { const t = window.setTimeout(done, 1750); return () => clearTimeout(t); }, [done]);
   return (
-    <div className="min-h-screen bg-cream">
-      <Navbar
-        onHome={goHome}
-        onStart={startMatching}
-        mode={view === "home" ? "public" : "app"}
-        isAuthenticated={!!user}
-        completion={storedProfile.completion}
-        onLogin={() => setView("login")}
-        onSignup={() => setView("signup")}
-        onProfile={() => user && setView("profile")}
-        onLogout={handleLogout}
-      />
+    <motion.div className="splash" initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: .5 }}>
+      <div className="splash-grid" />
+      <motion.div className="splash-orbit" initial={{ scale: .5, rotate: -80, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ duration: .9, type: "spring" }}>
+        <div className="splash-core"><Compass size={38} /></div>
+        <motion.span className="orbit-dot dot-a" animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 2.7, ease: "linear" }} />
+        <motion.span className="orbit-dot dot-b" animate={{ rotate: -360 }} transition={{ repeat: Infinity, duration: 3.6, ease: "linear" }} />
+      </motion.div>
+      <motion.div initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: .35 }} className="splash-brand">
+        <span>Udaan</span><small>Smarter paths to opportunity</small>
+      </motion.div>
+      <motion.div className="splash-line" initial={{ width: 0 }} animate={{ width: 210 }} transition={{ delay: .45, duration: 1.05 }} />
+    </motion.div>
+  );
+}
 
-      {view === "home" && <><Hero onStart={startMatching} /><StatsStrip /><HowItWorks /><SchemeShowcase onStart={startMatching} /><Testimonials /><Footer /></>}
+function ToastView({ toast, clear }: { toast: Toast; clear: () => void }) {
+  useEffect(() => { if (!toast) return; const t = setTimeout(clear, 3200); return () => clearTimeout(t); }, [toast, clear]);
+  if (!toast) return null;
+  return <div className={`toast ${toast.tone || "info"}`}><span>{toast.message}</span><button onClick={clear}><X size={15}/></button></div>;
+}
 
-      {view === "wizard" && user && (
-        <Wizard
-          initialProfile={storedProfile}
-          onProgress={saveDraft}
-          onComplete={async (p) => {
-            setMatchProfile(p);
-            await saveDraft(p);
-            setView("results");
-          }}
-        />
-      )}
+function Landing({ onLogin, onSignup }: { onLogin: () => void; onSignup: () => void }) {
+  return (
+    <div className="public-shell">
+      <header className="public-nav">
+        <button className="brand-button"><span className="brand-mark"><Compass size={19}/></span><b>Udaan</b></button>
+        <nav><a href="#how">How it works</a><a href="#opportunities">Opportunities</a><a href="#why">Why Udaan</a></nav>
+        <div className="public-actions"><button className="btn ghost" onClick={onLogin}>Login</button><button className="btn primary" onClick={onSignup}>Create account</button></div>
+      </header>
 
-      {view === "results" && matchProfile && <Results profile={matchProfile} onRestart={startMatching} />}
+      <main>
+        <section className="hero-section">
+          <div className="hero-glow g1"/><div className="hero-glow g2"/>
+          <div className="hero-copy">
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="eyebrow"><Sparkles size={15}/> Smart scheme discovery for entrepreneurs</motion.div>
+            <motion.h1 initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .08 }}>Your idea deserves the <span>right opportunity.</span></motion.h1>
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: .16 }}>Udaan helps you discover government schemes, loans and funding support that fit your profile, business stage and goals — without searching dozens of portals.</motion.p>
+            <motion.div className="hero-buttons" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .22 }}>
+              <button className="btn primary large" onClick={onSignup}>Start with Udaan <ArrowRight size={17}/></button>
+              <button className="btn outline large" onClick={onLogin}>I already have an account</button>
+            </motion.div>
+            <div className="trust-row"><span><ShieldCheck size={16}/> Secure profile</span><span><Target size={16}/> Profile-based matching</span><span><IndianRupee size={16}/> Funding focused</span></div>
+          </div>
+          <motion.div className="hero-board" initial={{ opacity: 0, scale: .95, x: 20 }} animate={{ opacity: 1, scale: 1, x: 0 }} transition={{ delay: .15, duration: .65 }}>
+            <div className="mini-window-bar"><span/><span/><span/><small>Udaan Opportunity Preview</small></div>
+            <div className="mini-card best"><div className="mini-icon"><Landmark/></div><div><small>Best profile match</small><strong>PMEGP</strong><p>Loan + subsidy support</p></div><b>94%</b></div>
+            <div className="mini-grid"><div><WalletCards/><small>Eligible loans</small><b>4+</b></div><div><Sparkles/><small>Matched schemes</small><b>8</b></div></div>
+            <div className="mini-chart"><span>Funding potential</span><b>₹25L</b><div className="bars"><i/><i/><i/><i/><i/></div></div>
+            <motion.div className="floating-chip chip-one" animate={{ y: [0,-8,0] }} transition={{ repeat: Infinity, duration: 3 }}><Check/> Profile based</motion.div>
+            <motion.div className="floating-chip chip-two" animate={{ y: [0,7,0] }} transition={{ repeat: Infinity, duration: 3.4 }}><TrendingUp/> Better matches</motion.div>
+          </motion.div>
+        </section>
 
-      {view === "profile" && user && (
-        <ProfilePage user={user} profile={storedProfile} onBack={goHome} onContinue={startMatching} onLogout={handleLogout} />
-      )}
+        <section className="numbers-strip"><div><b>8+</b><span>curated opportunity types</span></div><div><b>5</b><span>profile signals used</span></div><div><b>1</b><span>simple entrepreneur profile</span></div><div><b>24×7</b><span>access to your matches</span></div></section>
 
-      {view !== "profile" && <ChatWidget />}
+        <section className="public-section" id="how"><div className="section-heading"><small>HOW IT WORKS</small><h2>From profile to possibility in three steps.</h2></div><div className="steps-grid">
+          {[ [UserRound,"Build your profile","Tell Udaan who you are and what you want to build."], [Sparkles,"Match opportunities","We rank schemes and loans against your business needs."], [Rocket,"Move forward","Compare options, check eligibility and use official application links."] ].map(([I,t,d],i)=>{ const Icon=I as typeof UserRound; return <div className="step-card" key={String(t)}><span>0{i+1}</span><Icon/><h3>{String(t)}</h3><p>{String(d)}</p></div>})}
+        </div></section>
+
+        <section className="public-section soft" id="opportunities"><div className="section-heading"><small>OPPORTUNITIES</small><h2>A clearer view of schemes that matter.</h2></div><div className="scheme-preview-grid">{SCHEMES.slice(0,3).map((s,i)=><div className="preview-card" key={s.id}><span className={`scheme-badge b${i}`}>{s.type}</span><h3>{s.shortName}</h3><p>{s.description}</p><b>{s.amount}</b></div>)}</div></section>
+
+        <section className="why-band" id="why"><div><small>BUILT FOR SIH-STYLE IMPACT</small><h2>Less searching. More informed decisions.</h2><p>Udaan turns a long list of schemes into a profile-aware opportunity dashboard designed for first-time and growing entrepreneurs.</p></div><button className="btn light large" onClick={onSignup}>Create your Udaan profile <ArrowRight size={17}/></button></section>
+      </main>
+      <footer className="public-footer"><b>Udaan</b><span>Smart scheme discovery for entrepreneurs.</span><small>Prototype information should be verified on official government portals.</small></footer>
     </div>
   );
 }
 
-export default App;
+function LoginPage({ onBack, onDone, googleSoon, onSignup }: { onBack:()=>void; onDone:(u:AuthUser)=>void; googleSoon:()=>void; onSignup:()=>void }) {
+  const [identifier,setIdentifier]=useState(""); const [password,setPassword]=useState(""); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+  const submit=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError("");try{onDone(await login(identifier,password));}catch(err){setError(err instanceof Error?err.message:"Login failed");}finally{setBusy(false)}};
+  return <div className="auth-page"><button className="auth-back" onClick={onBack}><ArrowLeft size={16}/> Back to Udaan</button><div className="auth-panel login-panel"><section className="auth-visual"><span className="brand-mark big"><Compass/></span><b>Udaan</b><h1>Welcome back to your opportunity dashboard.</h1><p>Your profile, matches and funding insights stay together in one place.</p><div className="auth-points"><span><Check/> Matched schemes</span><span><Check/> Funding options</span><span><Check/> Profile progress</span></div></section><section className="auth-form-section"><small>WELCOME BACK</small><h2>Login to Udaan</h2><p>Use your email or unique username.</p><form onSubmit={submit} className="auth-form"><label>Email or username<input value={identifier} onChange={e=>setIdentifier(e.target.value)} required placeholder="you@example.com or username"/></label><label>Password<input value={password} onChange={e=>setPassword(e.target.value)} type="password" required placeholder="Your password"/></label>{error&&<div className="form-error">{error}</div>}<button className="btn primary full" disabled={busy}>{busy?"Signing in...":"Login"}</button></form><div className="or-line"><span>or</span></div><button className="google-btn" onClick={googleSoon}><b>G</b> Continue with Google <small>Coming soon</small></button><p className="auth-switch">New to Udaan? <button onClick={onSignup}>Create an account</button></p></section></div></div>
+}
+
+function SignupPage({ onBack, onDone, googleSoon }: { onBack:()=>void; onDone:(u:AuthUser)=>void; googleSoon:()=>void }) {
+  const [step,setStep]=useState(1); const [busy,setBusy]=useState(false); const [error,setError]=useState("");
+  const [otpSent,setOtpSent]=useState(false); const [otp,setOtp]=useState(""); const [verified,setVerified]=useState(false); const [demoOtp,setDemoOtp]=useState("");
+  const [form,setForm]=useState<SignupPayload>({ email:"",username:"",password:"",first_name:"",middle_name:"",last_name:"",address:"",mobile:"",occupation_status:"student",job_title:"",annual_income:null,business_name:"",business_sector:"trading",business_stage:"idea",business_location:"urban",business_address:"",funding_min:1,funding_max:10,category:"general",is_business_owner:false,skip_business:false });
+  const set=(key:keyof SignupPayload,value:unknown)=>setForm(f=>({...f,[key]:value}));
+  const next=()=>{ setError(""); if(step===1 && (!form.email||!form.username||form.password.length<8)){setError("Email, unique username and an 8+ character password are required.");return;} if(step===2 && (!form.first_name||!form.last_name||!form.address||!form.mobile||!verified)){setError("Complete your name, address and verify the mobile number.");return;} if(step===3 && !incomeOptional && (!form.job_title || form.annual_income==null)){setError("Job/role and annual income are required for employed or self-employed users.");return;} setStep(s=>Math.min(4,s+1)); };
+  const send=async()=>{setBusy(true);setError("");try{const r=await sendOtp(form.mobile);setOtpSent(true);setDemoOtp(r.dev_otp||"");}catch(e){setError(e instanceof Error?e.message:"Could not send OTP");}finally{setBusy(false)}};
+  const verify=async()=>{setBusy(true);setError("");try{const r=await verifyOtp(form.mobile,otp);setVerified(r.verified);}catch(e){setError(e instanceof Error?e.message:"OTP verification failed");}finally{setBusy(false)}};
+  const finish=async(skip=false)=>{setBusy(true);setError("");try{onDone(await signup({...form,skip_business:skip}));}catch(e){setError(e instanceof Error?e.message:"Signup failed");}finally{setBusy(false)}};
+  const incomeOptional=form.occupation_status==="student"||form.occupation_status==="unemployed";
+  return <div className="signup-page"><div className="signup-top"><button onClick={onBack}><ArrowLeft size={16}/> Udaan</button><div className="signup-progress">{[1,2,3,4].map(n=><span className={n<=step?"active":""} key={n}><i>{n<step?<Check size={13}/>:n}</i><b>{["Account","Personal","Work","Business"][n-1]}</b></span>)}</div></div><main className="signup-card"><div className="signup-copy"><small>STEP {step} OF 4</small><h1>{["Create your secure account","Tell us about you","Occupation & income","Your business plan"][step-1]}</h1><p>{["Choose a unique username and login details.","These details help create a complete entrepreneur profile.","Income is optional for students and unemployed users.","Tell us what you want to start. You can skip this now and complete it later."][step-1]}</p></div>
+    {step===1&&<div className="signup-form"><label>Email address<input type="email" value={form.email} onChange={e=>set("email",e.target.value)} placeholder="you@example.com"/></label><label>Unique username<input value={form.username} onChange={e=>set("username",e.target.value.replace(/\s/g,""))} placeholder="e.g. suraj_26"/><small>This must be unique across Udaan.</small></label><label>Set password<input type="password" value={form.password} onChange={e=>set("password",e.target.value)} placeholder="Minimum 8 characters"/></label><div className="or-line"><span>or</span></div><button className="google-btn" onClick={googleSoon}><b>G</b> Sign up with Google <small>Connect later</small></button></div>}
+    {step===2&&<div className="signup-form"><div className="three-fields"><label>First name<input value={form.first_name} onChange={e=>set("first_name",e.target.value)}/></label><label>Middle name<input value={form.middle_name} onChange={e=>set("middle_name",e.target.value)}/></label><label>Last name<input value={form.last_name} onChange={e=>set("last_name",e.target.value)}/></label></div><label>Address<textarea value={form.address} onChange={e=>set("address",e.target.value)} placeholder="Full residential address"/></label><label>Mobile number<div className="inline-action"><input value={form.mobile} onChange={e=>{set("mobile",e.target.value);setVerified(false);setOtpSent(false)}} placeholder="10-digit mobile number"/><button onClick={send} disabled={busy||form.mobile.length<10}>{otpSent?"Resend OTP":"Send OTP"}</button></div></label>{otpSent&&<div className="otp-row"><input value={otp} onChange={e=>setOtp(e.target.value)} placeholder="Enter OTP"/><button onClick={verify} disabled={busy}>{verified?<><Check size={15}/> Verified</>:"Verify OTP"}</button>{demoOtp&&<small>Demo OTP: <b>{demoOtp}</b></small>}</div>}</div>}
+    {step===3&&<div className="signup-form"><label>Current status<select value={form.occupation_status} onChange={e=>set("occupation_status",e.target.value)}><option value="student">Student</option><option value="employed">Employed</option><option value="self_employed">Self-employed</option><option value="unemployed">Unemployed</option></select></label><label>Job / role {incomeOptional&&<em>optional</em>}<input value={form.job_title} onChange={e=>set("job_title",e.target.value)} placeholder={incomeOptional?"Optional":"Your job title or role"}/></label><label>Annual income (₹) {incomeOptional&&<em>optional</em>}<input type="number" min="0" value={form.annual_income??""} onChange={e=>set("annual_income",e.target.value?Number(e.target.value):null)} placeholder="e.g. 450000"/></label></div>}
+    {step===4&&<div className="signup-form business-step"><div className="check-card"><input id="owner" type="checkbox" checked={!!form.is_business_owner} onChange={e=>set("is_business_owner",e.target.checked)}/><label htmlFor="owner"><b>I am already a business owner</b><span>Leave unchecked if you are planning to start one.</span></label></div><div className="two-fields"><label>Business / planned business name<input value={form.business_name} onChange={e=>set("business_name",e.target.value)} placeholder="e.g. Green Field Agro"/></label><label>Business type<select value={form.business_sector} onChange={e=>set("business_sector",e.target.value)}>{SECTOR_OPTIONS.map(([v,l])=><option value={v} key={v}>{l}</option>)}</select></label></div><div className="two-fields"><label>Business stage<select value={form.business_stage} onChange={e=>set("business_stage",e.target.value)}>{STAGE_OPTIONS.map(([v,l])=><option value={v} key={v}>{l}</option>)}</select></label><label>Start location<select value={form.business_location} onChange={e=>set("business_location",e.target.value)}>{LOCATION_OPTIONS.map(([v,l])=><option value={v} key={v}>{l}</option>)}</select></label></div><label>Business location / address<input value={form.business_address} onChange={e=>set("business_address",e.target.value)} placeholder="City / district / planned location"/></label><div className="two-fields"><label>Funding need<select value={`${form.funding_min}-${form.funding_max}`} onChange={e=>{const f=FUNDING_OPTIONS.find(x=>`${x.min}-${x.max}`===e.target.value)!;set("funding_min",f.min);set("funding_max",f.max)}}>{FUNDING_OPTIONS.map(f=><option value={`${f.min}-${f.max}`} key={f.label}>{f.label}</option>)}</select></label><label>Applicant category<select value={form.category} onChange={e=>set("category",e.target.value)}>{CATEGORY_OPTIONS.map(([v,l])=><option value={v} key={v}>{l}</option>)}</select></label></div></div>}
+    {error&&<div className="form-error">{error}</div>}
+    <div className="signup-actions">{step>1?<button className="btn ghost" onClick={()=>setStep(s=>s-1)}><ChevronLeft size={16}/> Back</button>:<span/>}{step<4?<button className="btn primary" onClick={next}>Continue <ChevronRight size={16}/></button>:<div className="finish-actions"><button className="btn ghost" onClick={()=>finish(true)} disabled={busy}>Skip business for now</button><button className="btn primary" onClick={()=>finish(false)} disabled={busy}>{busy?"Creating account...":"Finish & open dashboard"} <ArrowRight size={16}/></button></div>}</div>
+  </main></div>
+}
+
+const navItems: {id:AppView; label:string; icon:typeof Home}[] = [
+  {id:"dashboard",label:"Dashboard",icon:LayoutDashboard}, {id:"matcher",label:"AI Scheme Matcher",icon:Sparkles}, {id:"loans",label:"Loans & Funding",icon:Landmark}, {id:"schemes",label:"Government Schemes",icon:Building2}, {id:"profile",label:"Profile",icon:CircleUserRound}, {id:"settings",label:"Settings",icon:Settings}
+];
+
+function Sidebar({ view, setView, collapsed, setCollapsed, theme, setTheme, onLogout }: {view:AppView;setView:(v:AppView)=>void;collapsed:boolean;setCollapsed:(v:boolean)=>void;theme:Theme;setTheme:(t:Theme)=>void;onLogout:()=>void}) {
+  return <aside className={`sidebar ${collapsed?"collapsed":""}`}><div className="sidebar-head"><button className="side-brand" onClick={()=>setView("dashboard")}><span><Compass/></span>{!collapsed&&<b>Udaan</b>}</button><button className="collapse-btn" onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button></div><nav>{navItems.map(n=>{const I=n.icon;return <button key={n.id} className={view===n.id?"active":""} onClick={()=>setView(n.id)} title={n.label}><I/>{!collapsed&&<span>{n.label}</span>}</button>})}</nav><div className="sidebar-bottom"><button onClick={()=>setTheme(theme==="light"?"dark":"light")} title="Toggle light/dark mode">{theme==="light"?<Moon/>:<Sun/>}{!collapsed&&<span>{theme==="light"?"Dark mode":"Light mode"}</span>}</button><button onClick={onLogout}><LogOut/>{!collapsed&&<span>Logout</span>}</button></div></aside>
+}
+
+function Topbar({ user, profile, onProfile, onAlerts, onSearch }: {user:AuthUser;profile:Profile;onProfile:()=>void;onAlerts:()=>void;onSearch:(q:string)=>void}) {
+  const [q,setQ]=useState(""); const submit=(e:FormEvent)=>{e.preventDefault();if(q.trim())onSearch(q.trim())};
+  return <header className="topbar"><form className="global-search" onSubmit={submit}><Search/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search schemes, loans, keywords..."/></form><div className="top-actions"><div className="language-btn">EN <span>English</span></div><button className="bell-btn" onClick={onAlerts}><Bell/><i>3</i></button><button className="user-chip" onClick={onProfile}><span>{(profile.first_name||user.username).slice(0,1).toUpperCase()}</span><div><b>{profileName(profile,user)}</b><small>{profile.completion===100||user.business_complete?"Entrepreneur":"Profile incomplete"}</small></div></button></div></header>
+}
+
+function Dashboard({ user, profile, recommendations, savedCount, goMatcher, goLoans, goSchemes, goProfile, openScheme }: {user:AuthUser;profile:Profile;recommendations:Scheme[];savedCount:number;goMatcher:()=>void;goLoans:()=>void;goSchemes:()=>void;goProfile:()=>void;openScheme:(s:Scheme)=>void}) {
+  const best=recommendations[0]||SCHEMES[0]; const bestScore=matchScore(best,profile);
+  return <div className="page dashboard"><div className="welcome-row"><div><h1>Welcome back, {profile.first_name||user.username} <span>👋</span></h1><p>Find the right schemes, loans and funding to grow your business.</p></div>{profile.completion<100&&<button className="profile-warning" onClick={goProfile}><FileCheck2/><span><b>Profile {profile.completion}% complete</b><small>Complete business details for stronger matches</small></span><ArrowRight/></button>}</div>
+    <div className="stat-grid"><button onClick={goSchemes}><span className="stat-icon blue"><Sparkles/></span><div><small>Matched Schemes</small><b>{recommendations.length}</b><em>Profile-based matches</em></div><ChevronRight/></button><button onClick={goLoans}><span className="stat-icon green"><IndianRupee/></span><div><small>Eligible Loans</small><b>{recommendations.filter(s=>s.type==="Loan"||s.type==="Subsidy").length}</b><em>View funding options</em></div><ChevronRight/></button><button onClick={goProfile}><span className="stat-icon orange"><CircleUserRound/></span><div><small>Profile Completion</small><b>{profile.completion}%</b><em>{profile.completion===100?"Ready for matching":"Needs attention"}</em></div><ChevronRight/></button><button onClick={goSchemes}><span className="stat-icon violet"><Bookmark/></span><div><small>Saved Schemes</small><b>{savedCount}</b><em>Review your shortlist</em></div><ChevronRight/></button></div>
+    <div className="dashboard-main-grid"><section className="best-match-card"><div className="best-tag"><Sparkles/> Best AI Recommendation</div><div className="best-content"><div className="gov-seal"><Landmark/></div><div className="best-copy"><small>AI Scheme Matcher</small><h2>{best.shortName}</h2><span className="type-pill">{best.type}</span><h3>{best.amount}</h3><ul>{best.benefits.slice(0,3).map(x=><li key={x}><Check/>{x}</li>)}</ul><div className="best-actions"><button className="btn outline" onClick={()=>openScheme(best)}>View Details</button><button className="btn green" onClick={goMatcher}>Check Eligibility <ArrowRight/></button></div></div><div className="score-ring" style={{"--score":`${bestScore*3.6}deg`} as React.CSSProperties}><div><b>{bestScore}%</b><span>Match Score</span></div></div></div></section>
+      <section className="insight-card"><div className="card-title"><span><Target/></span><div><h3>Profile & Funding Overview</h3><p>What Udaan currently knows about your plan.</p></div></div><div className="insight-list"><div><BriefcaseBusiness/><span><small>Business</small><b>{profile.business_name||"Not added yet"}</b></span></div><div><Building2/><span><small>Sector</small><b>{SECTOR_OPTIONS.find(([v])=>v===profile.business_sector)?.[1]||"Not selected"}</b></span></div><div><MapPin/><span><small>Location</small><b>{LOCATION_OPTIONS.find(([v])=>v===profile.business_location)?.[1]||"Not selected"}</b></span></div><div><HandCoins/><span><small>Funding need</small><b>{profile.funding_min!=null?`₹${profile.funding_min}L – ₹${profile.funding_max}L`:"Not selected"}</b></span></div></div><button className="btn soft-blue full" onClick={goMatcher}>Improve my matches <Sparkles/></button></section></div>
+    <div className="dashboard-bottom-grid"><section className="list-card"><div className="section-card-head"><div><h3>Recommended Schemes</h3><p>Best options for your current profile</p></div><button onClick={goSchemes}>View all</button></div>{recommendations.slice(0,3).map(s=><button className="recommend-row" onClick={()=>openScheme(s)} key={s.id}><span className="round-icon"><Landmark/></span><div><b>{s.shortName}</b><small>{s.amount}</small></div><em>{matchScore(s,profile)}% <small>match</small></em><ChevronRight/></button>)}</section><section className="readiness-card"><div className="section-card-head"><div><h3>Profile Readiness</h3><p>Stronger profiles unlock better matches</p></div><b>{profile.completion}%</b></div><div className="progress-track"><i style={{width:`${profile.completion}%`}}/></div>{[["Identity & contact",!!profile.mobile_verified],["Occupation",!!profile.occupation_status],["Business sector",!!profile.business_sector],["Funding requirement",profile.funding_min!=null]].map(([l,ok])=><div className="ready-row" key={String(l)}><span className={ok?"done":"pending"}>{ok?<Check/>:<span/>}</span><b>{String(l)}</b><small>{ok?"Complete":"Pending"}</small></div>)}<button onClick={goProfile}>Update profile <ArrowRight/></button></section><section className="funding-card"><div className="funding-icon"><TrendingUp/></div><small>Funding Insight</small><h3>{profile.business_sector?"Your selected sector has multiple funding paths.":"Add business details to unlock funding insights."}</h3><p>Compare loans, subsidy-linked programmes and support schemes in one place.</p><button onClick={goLoans}>Explore funding <ArrowRight/></button></section></div>
+  </div>
+}
+
+function MatcherPage({ profile, onSave, recommendations, openScheme }: {profile:Profile;onSave:(p:Partial<Profile>)=>Promise<void>;recommendations:Scheme[];openScheme:(s:Scheme)=>void}) {
+  const [draft,setDraft]=useState<Profile>({...profile}); const [matched,setMatched]=useState(false); const [busy,setBusy]=useState(false);
+  const run=async()=>{setBusy(true);await onSave({category:draft.category,business_stage:draft.business_stage,business_sector:draft.business_sector,business_location:draft.business_location,funding_min:draft.funding_min,funding_max:draft.funding_max,business_name:draft.business_name});setMatched(true);setBusy(false)};
+  return <div className="page"><div className="page-title"><div><small>AI SCHEME MATCHER</small><h1>Tell Udaan what you are building.</h1><p>We use these signals to rank government schemes and funding options.</p></div><span className="ai-pill"><Sparkles/> Profile-aware matching</span></div><div className="matcher-layout"><section className="matcher-form"><label>Applicant category<div className="option-grid">{CATEGORY_OPTIONS.map(([v,l])=><button className={draft.category===v?"selected":""} onClick={()=>setDraft({...draft,category:v})} key={v}>{l}</button>)}</div></label><label>Business stage<div className="option-grid two">{STAGE_OPTIONS.map(([v,l])=><button className={draft.business_stage===v?"selected":""} onClick={()=>setDraft({...draft,business_stage:v})} key={v}>{l}</button>)}</div></label><label>Business sector<div className="option-grid four">{SECTOR_OPTIONS.map(([v,l])=><button className={draft.business_sector===v?"selected":""} onClick={()=>setDraft({...draft,business_sector:v})} key={v}>{l}</button>)}</div></label><label>Business location<div className="option-grid three">{LOCATION_OPTIONS.map(([v,l])=><button className={draft.business_location===v?"selected":""} onClick={()=>setDraft({...draft,business_location:v})} key={v}>{l}</button>)}</div></label><label>Funding requirement<select value={`${draft.funding_min??1}-${draft.funding_max??10}`} onChange={e=>{const f=FUNDING_OPTIONS.find(x=>`${x.min}-${x.max}`===e.target.value)!;setDraft({...draft,funding_min:f.min,funding_max:f.max})}}>{FUNDING_OPTIONS.map(f=><option key={f.label} value={`${f.min}-${f.max}`}>{f.label}</option>)}</select></label><button className="btn primary full large" onClick={run} disabled={busy}>{busy?"Updating matches...":"Find my best schemes"} <Sparkles/></button></section><section className="match-results"><div className="section-card-head"><div><h3>{matched?"Your updated matches":"Current best matches"}</h3><p>Ranked against your saved profile</p></div></div>{recommendations.slice(0,5).map((s,i)=><button className="match-result" onClick={()=>openScheme(s)} key={s.id}><span>#{i+1}</span><div><b>{s.shortName}</b><small>{s.amount}</small></div><em>{matchScore(s,draft)}%</em><ChevronRight/></button>)}</section></div></div>
+}
+
+function CatalogPage({ title, description, schemes, query, openScheme, toggleSave, saved }: {title:string;description:string;schemes:Scheme[];query:string;openScheme:(s:Scheme)=>void;toggleSave:(id:string)=>void;saved:string[]}) {
+  const [localQ,setLocalQ]=useState(query); const [type,setType]=useState("all");
+  const list=useMemo(()=>schemes.filter(s=>(!localQ||`${s.name} ${s.shortName} ${s.provider} ${s.description}`.toLowerCase().includes(localQ.toLowerCase()))&&(type==="all"||s.type===type)),[schemes,localQ,type]);
+  return <div className="page"><div className="page-title"><div><small>UDAAN OPPORTUNITY LIBRARY</small><h1>{title}</h1><p>{description}</p></div></div><div className="catalog-tools"><div><Search/><input value={localQ} onChange={e=>setLocalQ(e.target.value)} placeholder="Search this list..."/></div><label><Filter/> <select value={type} onChange={e=>setType(e.target.value)}><option value="all">All types</option><option>Loan</option><option>Subsidy</option><option>Grant</option><option>Support</option></select></label></div><div className="catalog-grid">{list.map(s=><article className="catalog-card" key={s.id}><div className="catalog-card-top"><span className="round-icon"><Landmark/></span><span className="type-pill">{s.type}</span><button className={saved.includes(s.id)?"saved":""} onClick={()=>toggleSave(s.id)} title="Save scheme"><Bookmark/></button></div><small>{s.provider}</small><h3>{s.shortName}</h3><p>{s.description}</p><b>{s.amount}</b><div className="catalog-actions"><button className="btn outline" onClick={()=>openScheme(s)}>View details</button><a className="btn primary" href={s.applyUrl} target="_blank" rel="noreferrer">Official portal <ArrowRight/></a></div></article>)}</div>{list.length===0&&<div className="empty-state"><Search/><h3>No matching schemes found</h3><p>Try a different keyword or filter.</p></div>}</div>
+}
+
+function ProfilePage({ user, profile, onSave }: {user:AuthUser;profile:Profile;onSave:(p:Partial<Profile>)=>Promise<void>}) {
+  const [draft,setDraft]=useState({...profile}); const [busy,setBusy]=useState(false); const [done,setDone]=useState(false);
+  useEffect(()=>setDraft({...profile}),[profile]);
+  const save=async()=>{setBusy(true);setDone(false);await onSave(draft);setDone(true);setBusy(false)};
+  return <div className="page"><div className="page-title"><div><small>YOUR UDAAN PROFILE</small><h1>Profile & business details</h1><p>Profile completion directly improves your scheme matching quality.</p></div><div className="completion-donut"><b>{profile.completion}%</b><small>complete</small></div></div><div className="profile-grid"><section className="profile-form-card"><h3>Personal details</h3><div className="three-fields"><label>First name<input value={draft.first_name||""} onChange={e=>setDraft({...draft,first_name:e.target.value})}/></label><label>Middle name<input value={draft.middle_name||""} onChange={e=>setDraft({...draft,middle_name:e.target.value})}/></label><label>Last name<input value={draft.last_name||""} onChange={e=>setDraft({...draft,last_name:e.target.value})}/></label></div><label>Username<input value={user.username} disabled/></label><label>Email<input value={user.email} disabled/></label><label>Address<textarea value={draft.address||""} onChange={e=>setDraft({...draft,address:e.target.value})}/></label><div className="two-fields"><label>Mobile<input value={draft.mobile||""} disabled/></label><label>Occupation<select value={draft.occupation_status||"student"} onChange={e=>setDraft({...draft,occupation_status:e.target.value})}><option value="student">Student</option><option value="employed">Employed</option><option value="self_employed">Self-employed</option><option value="unemployed">Unemployed</option></select></label></div></section><section className="profile-form-card"><h3>Business details</h3><label className="check-card"><input type="checkbox" checked={!!draft.is_business_owner} onChange={e=>setDraft({...draft,is_business_owner:e.target.checked})}/><span><b>I am already a business owner</b><small>Otherwise we treat this as a planned business.</small></span></label><label>Business / planned name<input value={draft.business_name||""} onChange={e=>setDraft({...draft,business_name:e.target.value})}/></label><div className="two-fields"><label>Sector<select value={draft.business_sector||""} onChange={e=>setDraft({...draft,business_sector:e.target.value})}><option value="">Select</option>{SECTOR_OPTIONS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>Stage<select value={draft.business_stage||""} onChange={e=>setDraft({...draft,business_stage:e.target.value})}><option value="">Select</option>{STAGE_OPTIONS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div><div className="two-fields"><label>Location<select value={draft.business_location||""} onChange={e=>setDraft({...draft,business_location:e.target.value})}><option value="">Select</option>{LOCATION_OPTIONS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>Applicant category<select value={draft.category||"general"} onChange={e=>setDraft({...draft,category:e.target.value})}>{CATEGORY_OPTIONS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div><label>Business address / planned location<input value={draft.business_address||""} onChange={e=>setDraft({...draft,business_address:e.target.value})}/></label><label>Funding requirement<select value={`${draft.funding_min??1}-${draft.funding_max??10}`} onChange={e=>{const f=FUNDING_OPTIONS.find(x=>`${x.min}-${x.max}`===e.target.value)!;setDraft({...draft,funding_min:f.min,funding_max:f.max})}}>{FUNDING_OPTIONS.map(f=><option key={f.label} value={`${f.min}-${f.max}`}>{f.label}</option>)}</select></label></section></div><div className="profile-save-bar"><span>{done?<><Check/> Profile saved successfully</>:profile.completion<100?"Complete missing business information to improve recommendations.":"Your profile is ready for matching."}</span><button className="btn primary" onClick={save} disabled={busy}>{busy?"Saving...":"Save profile"}</button></div></div>
+}
+
+function SettingsPage({ theme, setTheme, notifications, setNotifications, onLogout }: {theme:Theme;setTheme:(t:Theme)=>void;notifications:boolean;setNotifications:(v:boolean)=>void;onLogout:()=>void}) {
+  return <div className="page"><div className="page-title"><div><small>PREFERENCES</small><h1>Settings</h1><p>Control how Udaan looks and how you receive updates.</p></div></div><div className="settings-grid"><section><h3>Appearance</h3><p>Choose the interface you prefer.</p><div className="theme-cards"><button className={theme==="light"?"active":""} onClick={()=>setTheme("light")}><Sun/><b>Light</b><small>Bright workspace</small></button><button className={theme==="dark"?"active":""} onClick={()=>setTheme("dark")}><Moon/><b>Dark</b><small>Comfortable at night</small></button></div></section><section><h3>Notifications</h3><p>Udaan can surface profile and opportunity alerts.</p><button className="toggle-row" onClick={()=>setNotifications(!notifications)}><span><Bell/><div><b>Opportunity alerts</b><small>Profile reminders and new matching opportunities</small></div></span><i className={notifications?"on":""}><em/></i></button></section><section className="danger-zone"><h3>Session</h3><p>Sign out safely from this device.</p><button className="btn danger" onClick={onLogout}><LogOut/> Logout from Udaan</button></section></div></div>
+}
+
+function SchemeModal({ scheme, profile, saved, toggleSave, close }: {scheme:Scheme;profile:Profile;saved:boolean;toggleSave:()=>void;close:()=>void}) {
+  return <div className="modal-backdrop" onMouseDown={close}><motion.div className="scheme-modal" initial={{y:25,opacity:0}} animate={{y:0,opacity:1}} onMouseDown={e=>e.stopPropagation()}><button className="modal-close" onClick={close}><X/></button><div className="modal-hero"><span className="round-icon large"><Landmark/></span><div><small>{scheme.provider}</small><h2>{scheme.name}</h2><span className="type-pill">{scheme.type}</span></div><div className="modal-score"><b>{matchScore(scheme,profile)}%</b><small>profile match</small></div></div><p className="modal-description">{scheme.description}</p><h3>{scheme.amount}</h3><div className="benefit-grid">{scheme.benefits.map(b=><span key={b}><Check/>{b}</span>)}</div><div className="modal-actions"><button className={`btn outline ${saved?"saved-button":""}`} onClick={toggleSave}><Bookmark/>{saved?"Saved":"Save scheme"}</button><a className="btn primary" href={scheme.applyUrl} target="_blank" rel="noreferrer">Open official portal <ArrowRight/></a></div></motion.div></div>
+}
+
+function AuthenticatedApp({ user, setUser, onLogout, toast }: {user:AuthUser;setUser:(u:AuthUser)=>void;onLogout:()=>void;toast:(m:string,t?:"success"|"error"|"info")=>void}) {
+  const [view,setView]=useState<AppView>("dashboard"); const [profile,setProfile]=useState<Profile>(emptyProfile); const [collapsed,setCollapsed]=useState(false); const [theme,setThemeState]=useState<Theme>((localStorage.getItem("udaan_theme") as Theme)||"light"); const [alerts,setAlerts]=useState(false); const [selected,setSelected]=useState<Scheme|null>(null); const [searchQuery,setSearchQuery]=useState(""); const [saved,setSaved]=useState<string[]>(()=>JSON.parse(localStorage.getItem("udaan_saved")||"[]")); const [notifications,setNotifications]=useState(localStorage.getItem("udaan_notifications")!=="off"); const [recommendationIds,setRecommendationIds]=useState<string[]>([]);
+  const setTheme=(t:Theme)=>{setThemeState(t);localStorage.setItem("udaan_theme",t);document.documentElement.dataset.theme=t;};
+  useEffect(()=>{document.documentElement.dataset.theme=theme;},[theme]);
+  const load=async()=>{try{const [p,r]=await Promise.all([getProfile(),getRecommendations()]);setProfile(p);setRecommendationIds(r.scheme_ids);setUser({...user,profile_completion:p.completion,business_complete:p.completion===100});}catch(e){toast(e instanceof Error?e.message:"Could not load profile","error")}};
+  useEffect(()=>{load()},[]); // eslint-disable-line react-hooks/exhaustive-deps
+  const recommendations=useMemo(()=>{const ordered=recommendationIds.map(id=>SCHEMES.find(s=>s.id===id)).filter(Boolean) as Scheme[];return ordered.length?ordered:[...SCHEMES].sort((a,b)=>matchScore(b,profile)-matchScore(a,profile));},[recommendationIds,profile]);
+  const saveP=async(p:Partial<Profile>)=>{try{const updated=await saveProfile(p);setProfile(updated);const r=await getRecommendations();setRecommendationIds(r.scheme_ids);setUser({...user,profile_completion:updated.completion,business_complete:updated.completion===100});toast("Profile updated","success");}catch(e){toast(e instanceof Error?e.message:"Could not save profile","error")}};
+  const toggleSave=(id:string)=>{const next=saved.includes(id)?saved.filter(x=>x!==id):[...saved,id];setSaved(next);localStorage.setItem("udaan_saved",JSON.stringify(next));toast(saved.includes(id)?"Removed from saved schemes":"Scheme saved","success")};
+  const doSearch=(q:string)=>{setSearchQuery(q);setView("schemes")};
+  return <div className={`app-shell ${collapsed?"side-collapsed":""}`}><Sidebar view={view} setView={setView} collapsed={collapsed} setCollapsed={setCollapsed} theme={theme} setTheme={setTheme} onLogout={onLogout}/><div className="app-main"><Topbar user={user} profile={profile} onProfile={()=>setView("profile")} onAlerts={()=>setAlerts(!alerts)} onSearch={doSearch}/>{alerts&&<div className="alerts-panel"><div><b>Alerts</b><button onClick={()=>setAlerts(false)}><X/></button></div><button onClick={()=>{setView("profile");setAlerts(false)}}><span className="alert-dot orange"/><div><b>Complete your profile</b><small>Business details improve match accuracy.</small></div></button><button onClick={()=>{setView("matcher");setAlerts(false)}}><span className="alert-dot green"/><div><b>New matching insight</b><small>Refresh recommendations after updating funding need.</small></div></button><button onClick={()=>{setView("loans");setAlerts(false)}}><span className="alert-dot blue"/><div><b>Explore funding</b><small>Compare eligible loan-linked schemes.</small></div></button></div>}
+    <AnimatePresence mode="wait"><motion.div key={view} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:.18}}>{view==="dashboard"&&<Dashboard user={user} profile={profile} recommendations={recommendations} savedCount={saved.length} goMatcher={()=>setView("matcher")} goLoans={()=>setView("loans")} goSchemes={()=>setView("schemes")} goProfile={()=>setView("profile")} openScheme={setSelected}/>} {view==="matcher"&&<MatcherPage profile={profile} onSave={saveP} recommendations={recommendations} openScheme={setSelected}/>} {view==="loans"&&<CatalogPage title="Loans & Funding" description="Compare loan, subsidy and grant-linked opportunities that can fund your business." schemes={SCHEMES.filter(s=>s.type!=="Support")} query={searchQuery} openScheme={setSelected} toggleSave={toggleSave} saved={saved}/>} {view==="schemes"&&<CatalogPage title="Government Schemes" description="Explore curated government programmes and support schemes for entrepreneurs." schemes={SCHEMES} query={searchQuery} openScheme={setSelected} toggleSave={toggleSave} saved={saved}/>} {view==="profile"&&<ProfilePage user={user} profile={profile} onSave={saveP}/>} {view==="settings"&&<SettingsPage theme={theme} setTheme={setTheme} notifications={notifications} setNotifications={v=>{setNotifications(v);localStorage.setItem("udaan_notifications",v?"on":"off")}} onLogout={onLogout}/>}</motion.div></AnimatePresence></div>{selected&&<SchemeModal scheme={selected} profile={profile} saved={saved.includes(selected.id)} toggleSave={()=>toggleSave(selected.id)} close={()=>setSelected(null)}/>}</div>
+}
+
+export default function App(){
+  const [splash,setSplash]=useState(true); const [publicView,setPublicView]=useState<PublicView>("landing"); const [user,setUser]=useState<AuthUser|null>(null); const [checking,setChecking]=useState(true); const [toast,setToast]=useState<Toast>(null);
+  useEffect(()=>{const restore=async()=>{if(!localStorage.getItem("udaan_token")){setChecking(false);return;}try{setUser(await me())}catch{logout()}finally{setChecking(false)}};restore()},[]);
+  const notify=(message:string,tone:"success"|"error"|"info"="info")=>setToast({message,tone});
+  const authenticated=(u:AuthUser)=>{setUser(u);notify("Welcome to your Udaan dashboard","success")};
+  const signout=()=>{logout();setUser(null);setPublicView("landing");notify("You have been logged out","info")};
+  if(checking)return <div className="app-loading"><Compass/><span>Udaan</span></div>;
+  return <><AnimatePresence>{splash&&<Splash done={()=>setSplash(false)}/>}</AnimatePresence>{!splash&&(user?<AuthenticatedApp user={user} setUser={setUser} onLogout={signout} toast={notify}/>:publicView==="landing"?<Landing onLogin={()=>setPublicView("login")} onSignup={()=>setPublicView("signup")}/>:publicView==="login"?<LoginPage onBack={()=>setPublicView("landing")} onDone={authenticated} googleSoon={()=>notify("Google Sign-In UI is ready. OAuth connection can be added later.","info")} onSignup={()=>setPublicView("signup")}/>:<SignupPage onBack={()=>setPublicView("landing")} onDone={authenticated} googleSoon={()=>notify("Google Sign-Up UI is ready. OAuth connection can be added later.","info")}/>) }<ToastView toast={toast} clear={()=>setToast(null)}/></>;
+}
